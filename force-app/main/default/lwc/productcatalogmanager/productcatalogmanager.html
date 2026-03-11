@@ -1,0 +1,227 @@
+<template>
+    <lightning-card title="Product Catalog &amp; Category Manager" icon-name="standard:product">
+        <div class="slds-p-around_medium">
+
+            <!-- ══ STEP 1: PICK PRODUCT ══════════════════════════════ -->
+            <div class="slds-box slds-m-bottom_medium step-box">
+                <p class="step-label">Step 1 — Select Product</p>
+
+                <lightning-combobox
+                    label="Product"
+                    placeholder="-- Select Product --"
+                    value={selectedProductId}
+                    options={productOptions}
+                    onchange={handleProductChange}
+                    required>
+                </lightning-combobox>
+
+                <template if:true={loadingProduct}>
+                    <div class="slds-m-top_small">
+                        <lightning-spinner alternative-text="Loading…" size="small"></lightning-spinner>
+                    </div>
+                </template>
+
+                <!-- Current status card -->
+                <template if:true={currentProduct}>
+                    <div class="slds-m-top_small status-card">
+                        <p class="status-heading">Current Assignment</p>
+
+                        <div class={catalogRowClass}>
+                            <span class="status-label">Catalog (ProductCatalog)</span>
+                            <span class="status-value">{currentCatalogName}</span>
+                            <span class="status-badge">{catalogBadge}</span>
+                        </div>
+
+                        <div class={categoryRowClass}>
+                            <span class="status-label">Category (ProductCategory)</span>
+                            <span class="status-value">{currentCategoryName}</span>
+                            <span class="status-badge">{categoryBadge}</span>
+                        </div>
+
+                        <!-- Raw field values on Product2 -->
+                        <div class="field-row">
+                            <span class="field-label">Product_Category__c (raw field)</span>
+                            <span class="field-value">{fieldCatalogValue}</span>
+                        </div>
+                        <div class="field-row">
+                            <span class="field-label">Product_Family__c (raw field)</span>
+                            <span class="field-value">{fieldCategoryValue}</span>
+                        </div>
+
+                        <!-- Mismatch warning -->
+                        <template if:true={hasMismatch}>
+                            <div class="mismatch-alert">
+                                ⚠️ Mismatch detected between Product2 fields and junction record.
+                                Use Step 2 to fix.
+                            </div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+
+            <!-- ══ STEP 2: SET CATALOG + CATEGORY ════════════════════ -->
+            <template if:true={currentProduct}>
+                <div class="slds-box slds-m-bottom_medium step-box">
+                    <p class="step-label">Step 2 — Set Catalog &amp; Category</p>
+
+                    <div class="slds-grid slds-gutters slds-wrap">
+                        <!-- Catalog dropdown -->
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-combobox
+                                label="Catalog"
+                                placeholder="-- Select Catalog --"
+                                value={selectedCatalogId}
+                                options={catalogOptions}
+                                onchange={handleCatalogChange}>
+                            </lightning-combobox>
+                            <div class="slds-m-top_x-small">
+                                <lightning-button
+                                    label="+ New Catalog"
+                                    variant="base"
+                                    onclick={openNewCatalogModal}>
+                                </lightning-button>
+                            </div>
+                        </div>
+
+                        <!-- Category dropdown (disabled until catalog chosen) -->
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-combobox
+                                label="Category"
+                                placeholder="-- Select Category --"
+                                value={selectedCategoryId}
+                                options={categoryOptions}
+                                onchange={handleCategoryChange}
+                                disabled={isCategoryDisabled}>
+                            </lightning-combobox>
+                            <div class="slds-m-top_x-small">
+                                <lightning-button
+                                    label="+ New Category"
+                                    variant="base"
+                                    onclick={openNewCategoryModal}
+                                    disabled={isCategoryDisabled}>
+                                </lightning-button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <template if:true={isCategoryDisabled}>
+                        <p class="hint-text">Select a Catalog first to load its Categories.</p>
+                    </template>
+                </div>
+
+                <!-- ══ STEP 3: APPLY ══════════════════════════════════ -->
+                <div class="slds-box slds-m-bottom_medium step-box">
+                    <p class="step-label">Step 3 — Apply Changes</p>
+
+                    <p class="apply-summary">
+                        Product: <strong>{currentProduct.productName}</strong> &nbsp;→&nbsp;
+                        Catalog: <strong>{selectedCatalogName}</strong> &nbsp;/&nbsp;
+                        Category: <strong>{selectedCategoryName}</strong>
+                    </p>
+
+                    <p class="hint-text">
+                        This will update the ProductCategoryProduct junction
+                        AND write Product_Category__c + Product_Family__c back to the product
+                        so the trigger stays in sync.
+                    </p>
+
+                    <lightning-button
+                        label="Apply Changes"
+                        variant="brand"
+                        onclick={handleApplyChanges}
+                        disabled={isApplyDisabled}>
+                    </lightning-button>
+
+                    <template if:true={saving}>
+                        <lightning-spinner alternative-text="Saving…" size="small"></lightning-spinner>
+                    </template>
+                </div>
+
+                <!-- Status message -->
+                <template if:true={statusMessage}>
+                    <div class={statusBoxClass}>
+                        <p>{statusMessage}</p>
+                    </div>
+                </template>
+            </template>
+
+        </div>
+    </lightning-card>
+
+    <!-- ══ NEW CATALOG MODAL ════════════════════════════════════ -->
+    <template if:true={showNewCatalogModal}>
+        <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <h2 class="slds-text-heading_medium">Create New Catalog</h2>
+                    <button class="slds-button slds-button_icon slds-modal__close" onclick={closeNewCatalogModal}>
+                        <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                    </button>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <lightning-input
+                        label="Catalog Name *"
+                        value={newCatalogName}
+                        onchange={handleNewCatalogName}
+                        required>
+                    </lightning-input>
+                    <lightning-input
+                        label="Code"
+                        value={newCatalogCode}
+                        onchange={handleNewCatalogCode}
+                        class="slds-m-top_small">
+                    </lightning-input>
+                    <lightning-combobox
+                        label="Catalog Type"
+                        value={newCatalogType}
+                        options={catalogTypeOptions}
+                        onchange={handleNewCatalogType}
+                        class="slds-m-top_small">
+                    </lightning-combobox>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={closeNewCatalogModal} class="slds-m-right_small"></lightning-button>
+                    <lightning-button label="Create" variant="brand" onclick={handleCreateCatalog}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- ══ NEW CATEGORY MODAL ═══════════════════════════════════ -->
+    <template if:true={showNewCategoryModal}>
+        <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <h2 class="slds-text-heading_medium">Create New Category</h2>
+                    <button class="slds-button slds-button_icon slds-modal__close" onclick={closeNewCategoryModal}>
+                        <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                    </button>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <p class="slds-m-bottom_small hint-text">
+                        Under Catalog: <strong>{selectedCatalogName}</strong>
+                    </p>
+                    <lightning-input
+                        label="Category Name *"
+                        value={newCategoryName}
+                        onchange={handleNewCategoryName}
+                        required>
+                    </lightning-input>
+                    <lightning-input
+                        label="Code"
+                        value={newCategoryCode}
+                        onchange={handleNewCategoryCode}
+                        class="slds-m-top_small">
+                    </lightning-input>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Cancel" onclick={closeNewCategoryModal} class="slds-m-right_small"></lightning-button>
+                    <lightning-button label="Create" variant="brand" onclick={handleCreateCategory}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+</template>

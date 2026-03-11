@@ -1,0 +1,42 @@
+<template>
+    <div class="slds-m-around_medium">
+
+        <template if:true={isLoading}>
+            <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+        </template>
+
+        <template if:false={isLoading}>
+
+            <div class="slds-box slds-theme_shade slds-m-bottom_medium">
+                <p class="slds-m-bottom_x-small">
+                    <strong>Mapped Field:</strong> {catalogMappedField}
+                </p>
+                <lightning-record-view-form
+                    object-api-name="Product2"
+                    record-id={recordId}>
+                    <lightning-output-field field-name={catalogMappedField}></lightning-output-field>
+                </lightning-record-view-form>
+            </div>
+
+            <template if:true={hasError}>
+                <div class="slds-text-color_error slds-m-bottom_small">{errorMessage}</div>
+            </template>
+
+        </template>
+
+    </div>
+
+    <div class="slds-modal__footer">
+        <lightning-button
+            label="Cancel"
+            onclick={handleCancel}
+            class="slds-m-right_small">
+        </lightning-button>
+        <lightning-button
+            label="Assign Catalog"
+            variant="brand"
+            onclick={handleAssign}
+            disabled={isLoading}>
+        </lightning-button>
+    </div>
+</template>
